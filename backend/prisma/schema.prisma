@@ -1,0 +1,612 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoleName {
+  USER
+  ADMIN
+}
+
+enum MediaType {
+  MOVIE
+  TV
+}
+
+enum ContentStatus {
+  PUBLISHED
+  DRAFT
+  ARCHIVED
+}
+
+enum ProviderType {
+  MP4
+  WEBM
+  HLS
+  IFRAME
+  CLOUD
+  CDN
+  SELF_HOSTED
+}
+
+enum SourceType {
+  MP4
+  WEBM
+  HLS
+  IFRAME
+}
+
+enum HealthStatus {
+  UNKNOWN
+  CONFIGURED
+  VERIFIED
+  FAILED
+}
+
+enum SubtitleFormat {
+  VTT
+  SRT
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  name        RoleName @unique
+  description String?
+  users       User[]
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("roles")
+}
+
+model User {
+  id                  String    @id @default(cuid())
+  email               String    @unique
+  username            String    @unique
+  passwordHash        String    @map("password_hash")
+  displayName         String    @map("display_name")
+  avatarUrl           String?   @map("avatar_url")
+  roleId              String    @map("role_id")
+  role                Role      @relation(fields: [roleId], references: [id])
+  isEmailVerified     Boolean   @default(false) @map("is_email_verified")
+  emailVerifyToken    String?   @map("email_verify_token")
+  resetPasswordToken  String?   @map("reset_password_token")
+  resetPasswordExpiry DateTime? @map("reset_password_expiry")
+  isSuspended         Boolean   @default(false) @map("is_suspended")
+  preferredLanguage   String    @default("en") @map("preferred_language")
+  preferredSubtitle   String    @default("en") @map("preferred_subtitle")
+  autoplayNext        Boolean   @default(true) @map("autoplay_next")
+  autoPreviewTrailer  Boolean   @default(false) @map("auto_preview_trailer")
+  defaultQuality      String    @default("AUTO") @map("default_quality")
+  defaultPlaybackRate Float     @default(1.0) @map("default_playback_rate")
+  lastActiveAt        DateTime? @map("last_active_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  sessions        Session[]
+  profiles        ViewerProfile[]
+  watchHistory    WatchHistory[]
+  watchProgress   WatchProgress[]
+  watchlists      Watchlist[]
+  favourites      Favourite[]
+  searchHistory   SearchHistory[]
+  reviews         Review[]
+  ratings         Rating[]
+  analyticsEvents AnalyticsEvent[]
+  adminLogs       AdminLog[]
+
+  @@index([email])
+  @@index([username])
+  @@index([roleId])
+  @@index([lastActiveAt])
+  @@map("users")
+}
+
+model ViewerProfile {
+  id                String   @id @default(cuid())
+  userId            String   @map("user_id")
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name              String
+  avatarColor       String   @default("#A3FF12") @map("avatar_color")
+  isKids            Boolean  @default(false) @map("is_kids")
+  preferredLanguage String   @default("en") @map("preferred_language")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@map("viewer_profiles")
+}
+
+model Session {
+  id               String    @id @default(cuid())
+  userId           String    @map("user_id")
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokenHash String    @unique @map("refresh_token_hash")
+  userAgent        String?   @map("user_agent")
+  ipAddress        String?   @map("ip_address")
+  expiresAt        DateTime  @map("expires_at")
+  revokedAt        DateTime? @map("revoked_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model Genre {
+  id        String          @id @default(cuid())
+  tmdbId    Int?            @unique @map("tmdb_id")
+  name      String
+  slug      String          @unique
+  mediaType String          @default("BOTH") @map("media_type")
+  movies    MovieGenre[]
+  tvSeries  TVSeriesGenre[]
+
+  @@index([slug])
+  @@map("genres")
+}
+
+model Language {
+  id         String     @id @default(cuid())
+  code       String     @unique
+  name       String
+  nativeName String?    @map("native_name")
+  isFeatured Boolean    @default(false) @map("is_featured")
+  movies     Movie[]
+  tvSeries   TVSeries[]
+
+  @@map("languages")
+}
+
+model Country {
+  id       String     @id @default(cuid())
+  code     String     @unique
+  name     String
+  movies   Movie[]
+  tvSeries TVSeries[]
+
+  @@map("countries")
+}
+
+model Movie {
+  id                   String        @id @default(cuid())
+  tmdbId               Int?          @unique @map("tmdb_id")
+  title                String
+  slug                 String        @unique
+  originalTitle        String?       @map("original_title")
+  tagline              String?
+  overview             String?
+  posterPath           String?       @map("poster_path")
+  backdropPath         String?       @map("backdrop_path")
+  releaseDate          DateTime?     @map("release_date")
+  runtime              Int?
+  ratingAvg            Float         @default(0) @map("rating_avg")
+  ratingCount          Int           @default(0) @map("rating_count")
+  tmdbVoteAverage      Float         @default(0) @map("tmdb_vote_average")
+  tmdbVoteCount        Int           @default(0) @map("tmdb_vote_count")
+  popularity           Float         @default(0)
+  quality              String        @default("HD")
+  trailerUrl           String?       @map("trailer_url")
+  imdbId               String?       @map("imdb_id")
+  status               ContentStatus @default(PUBLISHED)
+  isFeatured           Boolean       @default(false) @map("is_featured")
+  isTrending           Boolean       @default(false) @map("is_trending")
+  originalLanguageCode String?       @map("original_language_code")
+  language             Language?     @relation(fields: [originalLanguageCode], references: [code])
+  countryCode          String?       @map("country_code")
+  country              Country?      @relation(fields: [countryCode], references: [code])
+  castJson             Json?         @map("cast_json")
+  crewJson             Json?         @map("crew_json")
+  watchProvidersJson   Json?         @map("watch_providers_json")
+  createdAt            DateTime      @default(now()) @map("created_at")
+  updatedAt            DateTime      @updatedAt @map("updated_at")
+
+  genres           MovieGenre[]
+  streamingSources StreamingSource[]
+  subtitles        Subtitle[]
+  watchHistory     WatchHistory[]
+  watchProgress    WatchProgress[]
+  watchlists       Watchlist[]
+  favourites       Favourite[]
+  reviews          Review[]
+  ratings          Rating[]
+
+  @@index([status, popularity(sort: Desc)])
+  @@index([isFeatured, status])
+  @@index([isTrending, status])
+  @@index([originalLanguageCode])
+  @@index([releaseDate(sort: Desc)])
+  @@map("movies")
+}
+
+model MovieGenre {
+  movieId String @map("movie_id")
+  genreId String @map("genre_id")
+  movie   Movie  @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  genre   Genre  @relation(fields: [genreId], references: [id], onDelete: Cascade)
+
+  @@id([movieId, genreId])
+  @@map("movie_genres")
+}
+
+model TVSeries {
+  id                   String        @id @default(cuid())
+  tmdbId               Int?          @unique @map("tmdb_id")
+  title                String
+  slug                 String        @unique
+  originalTitle        String?       @map("original_title")
+  tagline              String?
+  overview             String?
+  posterPath           String?       @map("poster_path")
+  backdropPath         String?       @map("backdrop_path")
+  firstAirDate         DateTime?     @map("first_air_date")
+  lastAirDate          DateTime?     @map("last_air_date")
+  numberOfSeasons      Int           @default(1) @map("number_of_seasons")
+  numberOfEpisodes     Int           @default(0) @map("number_of_episodes")
+  episodeRuntime       Int?          @map("episode_runtime")
+  ratingAvg            Float         @default(0) @map("rating_avg")
+  ratingCount          Int           @default(0) @map("rating_count")
+  tmdbVoteAverage      Float         @default(0) @map("tmdb_vote_average")
+  tmdbVoteCount        Int           @default(0) @map("tmdb_vote_count")
+  popularity           Float         @default(0)
+  quality              String        @default("HD")
+  trailerUrl           String?       @map("trailer_url")
+  imdbId               String?       @map("imdb_id")
+  status               ContentStatus @default(PUBLISHED)
+  isFeatured           Boolean       @default(false) @map("is_featured")
+  isTrending           Boolean       @default(false) @map("is_trending")
+  originalLanguageCode String?       @map("original_language_code")
+  language             Language?     @relation(fields: [originalLanguageCode], references: [code])
+  countryCode          String?       @map("country_code")
+  country              Country?      @relation(fields: [countryCode], references: [code])
+  castJson             Json?         @map("cast_json")
+  crewJson             Json?         @map("crew_json")
+  watchProvidersJson   Json?         @map("watch_providers_json")
+  createdAt            DateTime      @default(now()) @map("created_at")
+  updatedAt            DateTime      @updatedAt @map("updated_at")
+
+  genres        TVSeriesGenre[]
+  seasons       Season[]
+  episodes      Episode[]
+  watchHistory  WatchHistory[]
+  watchProgress WatchProgress[]
+  watchlists    Watchlist[]
+  favourites    Favourite[]
+  reviews       Review[]
+  ratings       Rating[]
+
+  @@index([status, popularity(sort: Desc)])
+  @@index([isFeatured, status])
+  @@index([isTrending, status])
+  @@index([originalLanguageCode])
+  @@map("tv_series")
+}
+
+model TVSeriesGenre {
+  tvSeriesId String   @map("tv_series_id")
+  genreId    String   @map("genre_id")
+  tvSeries   TVSeries @relation(fields: [tvSeriesId], references: [id], onDelete: Cascade)
+  genre      Genre    @relation(fields: [genreId], references: [id], onDelete: Cascade)
+
+  @@id([tvSeriesId, genreId])
+  @@map("tv_series_genres")
+}
+
+model Season {
+  id           String    @id @default(cuid())
+  tvSeriesId   String    @map("tv_series_id")
+  tvSeries     TVSeries  @relation(fields: [tvSeriesId], references: [id], onDelete: Cascade)
+  tmdbId       Int?      @map("tmdb_id")
+  seasonNumber Int       @map("season_number")
+  name         String
+  overview     String?
+  posterPath   String?   @map("poster_path")
+  airDate      DateTime? @map("air_date")
+  episodeCount Int       @default(0) @map("episode_count")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  episodes Episode[]
+
+  @@unique([tvSeriesId, seasonNumber])
+  @@index([tvSeriesId])
+  @@map("seasons")
+}
+
+model Episode {
+  id            String    @id @default(cuid())
+  tvSeriesId    String    @map("tv_series_id")
+  tvSeries      TVSeries  @relation(fields: [tvSeriesId], references: [id], onDelete: Cascade)
+  seasonId      String    @map("season_id")
+  season        Season    @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  tmdbId        Int?      @map("tmdb_id")
+  seasonNumber  Int       @map("season_number")
+  episodeNumber Int       @map("episode_number")
+  title         String
+  overview      String?
+  stillPath     String?   @map("still_path")
+  airDate           DateTime? @map("air_date")
+  runtime           Int?
+  introStartSeconds Int?      @map("intro_start_seconds")
+  introEndSeconds   Int?      @map("intro_end_seconds")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  streamingSources StreamingSource[]
+  subtitles        Subtitle[]
+  watchHistory     WatchHistory[]
+  watchProgress    WatchProgress[]
+
+  @@unique([seasonId, episodeNumber])
+  @@index([tvSeriesId, seasonNumber, episodeNumber])
+  @@map("episodes")
+}
+
+model StreamingProvider {
+  id                  String       @id @default(cuid())
+  key                 String       @unique
+  name                String
+  description         String?
+  type                ProviderType @default(HLS)
+  baseUrl             String?      @map("base_url")
+  priority            Int          @default(100)
+  isEnabled           Boolean      @default(false) @map("is_enabled")
+  isConfigured        Boolean      @default(false) @map("is_configured")
+  healthStatus        HealthStatus @default(UNKNOWN) @map("health_status")
+  supportsAutoQuality Boolean      @default(true) @map("supports_auto_quality")
+  supportsSubtitles   Boolean      @default(true) @map("supports_subtitles")
+  supportsPositionSync Boolean     @default(true) @map("supports_position_sync")
+  lastCheckedAt       DateTime?    @map("last_checked_at")
+  lastError           String?      @map("last_error")
+  createdAt           DateTime     @default(now()) @map("created_at")
+  updatedAt           DateTime     @updatedAt @map("updated_at")
+
+  sources StreamingSource[]
+
+  @@index([priority])
+  @@index([isEnabled, isConfigured])
+  @@map("streaming_providers")
+}
+
+model StreamingSource {
+  id                String            @id @default(cuid())
+  providerId        String            @map("provider_id")
+  provider          StreamingProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  movieId           String?           @map("movie_id")
+  movie             Movie?            @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  episodeId         String?           @map("episode_id")
+  episode           Episode?          @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  label             String
+  sourceType        SourceType        @map("source_type")
+  mediaUrl          String            @map("media_url")
+  quality           String            @default("AUTO")
+  languageCode      String            @default("en") @map("language_code")
+  isPrimary         Boolean           @default(false) @map("is_primary")
+  isEnabled         Boolean           @default(true) @map("is_enabled")
+  verificationState HealthStatus      @default(CONFIGURED) @map("verification_state")
+  lastVerifiedAt    DateTime?         @map("last_verified_at")
+  failureCount      Int               @default(0) @map("failure_count")
+  lastError         String?           @map("last_error")
+  headersJson       Json?             @map("headers_json")
+  createdAt         DateTime          @default(now()) @map("created_at")
+  updatedAt         DateTime          @updatedAt @map("updated_at")
+
+  subtitles Subtitle[]
+
+  @@index([movieId, isEnabled])
+  @@index([episodeId, isEnabled])
+  @@index([providerId])
+  @@map("streaming_sources")
+}
+
+model Subtitle {
+  id           String           @id @default(cuid())
+  movieId      String?          @map("movie_id")
+  movie        Movie?           @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  episodeId    String?          @map("episode_id")
+  episode      Episode?         @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  sourceId     String?          @map("source_id")
+  source       StreamingSource? @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  languageCode String           @map("language_code")
+  label        String
+  format       SubtitleFormat   @default(VTT)
+  url          String
+  isDefault    Boolean          @default(false) @map("is_default")
+  createdAt    DateTime         @default(now()) @map("created_at")
+
+  @@index([movieId])
+  @@index([episodeId])
+  @@index([sourceId])
+  @@map("subtitles")
+}
+
+model WatchHistory {
+  id             String    @id @default(cuid())
+  userId         String    @map("user_id")
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mediaType      MediaType @map("media_type")
+  movieId        String?   @map("movie_id")
+  movie          Movie?    @relation(fields: [movieId], references: [id], onDelete: SetNull)
+  tvSeriesId     String?   @map("tv_series_id")
+  tvSeries       TVSeries? @relation(fields: [tvSeriesId], references: [id], onDelete: SetNull)
+  episodeId      String?   @map("episode_id")
+  episode        Episode?  @relation(fields: [episodeId], references: [id], onDelete: SetNull)
+  tmdbId         Int?      @map("tmdb_id")
+  titleSnapshot  String    @map("title_snapshot")
+  posterSnapshot String?   @map("poster_snapshot")
+  watchedAt      DateTime  @default(now()) @map("watched_at")
+
+  @@index([userId, watchedAt(sort: Desc)])
+  @@map("watch_history")
+}
+
+model WatchProgress {
+  id              String    @id @default(cuid())
+  userId          String    @map("user_id")
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mediaType       MediaType @map("media_type")
+  movieId         String?   @map("movie_id")
+  movie           Movie?    @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  tvSeriesId      String?   @map("tv_series_id")
+  tvSeries        TVSeries? @relation(fields: [tvSeriesId], references: [id], onDelete: Cascade)
+  episodeId       String?   @map("episode_id")
+  episode         Episode?  @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  tmdbId          Int?      @map("tmdb_id")
+  seasonNumber    Int?      @map("season_number")
+  episodeNumber   Int?      @map("episode_number")
+  titleSnapshot   String    @map("title_snapshot")
+  posterSnapshot  String?   @map("poster_snapshot")
+  positionSeconds Int       @default(0) @map("position_seconds")
+  durationSeconds Int       @default(0) @map("duration_seconds")
+  completed       Boolean   @default(false)
+  lastProviderId  String?   @map("last_provider_id")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  @@unique([userId, mediaType, movieId])
+  @@unique([userId, mediaType, episodeId])
+  @@index([userId, updatedAt(sort: Desc)])
+  @@map("watch_progress")
+}
+
+model Watchlist {
+  id             String    @id @default(cuid())
+  userId         String    @map("user_id")
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mediaType      MediaType @map("media_type")
+  movieId        String?   @map("movie_id")
+  movie          Movie?    @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  tvSeriesId     String?   @map("tv_series_id")
+  tvSeries       TVSeries? @relation(fields: [tvSeriesId], references: [id], onDelete: Cascade)
+  tmdbId         Int?      @map("tmdb_id")
+  titleSnapshot  String    @map("title_snapshot")
+  posterSnapshot String?   @map("poster_snapshot")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  @@unique([userId, mediaType, movieId])
+  @@unique([userId, mediaType, tvSeriesId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("watchlists")
+}
+
+model Favourite {
+  id             String    @id @default(cuid())
+  userId         String    @map("user_id")
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mediaType      MediaType @map("media_type")
+  movieId        String?   @map("movie_id")
+  movie          Movie?    @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  tvSeriesId     String?   @map("tv_series_id")
+  tvSeries       TVSeries? @relation(fields: [tvSeriesId], references: [id], onDelete: Cascade)
+  tmdbId         Int?      @map("tmdb_id")
+  titleSnapshot  String    @map("title_snapshot")
+  posterSnapshot String?   @map("poster_snapshot")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  @@unique([userId, mediaType, movieId])
+  @@unique([userId, mediaType, tvSeriesId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("favourites")
+}
+
+model SearchHistory {
+  id           String   @id @default(cuid())
+  userId       String?  @map("user_id")
+  user         User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  query        String
+  resultsCount Int      @default(0) @map("results_count")
+  searchedAt   DateTime @default(now()) @map("searched_at")
+
+  @@index([userId, searchedAt(sort: Desc)])
+  @@index([query])
+  @@map("search_history")
+}
+
+model Review {
+  id         String    @id @default(cuid())
+  userId     String    @map("user_id")
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mediaType  MediaType @map("media_type")
+  movieId    String?   @map("movie_id")
+  movie      Movie?    @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  tvSeriesId String?   @map("tv_series_id")
+  tvSeries   TVSeries? @relation(fields: [tvSeriesId], references: [id], onDelete: Cascade)
+  content    String
+  isSpoiler  Boolean   @default(false) @map("is_spoiler")
+  isHidden   Boolean   @default(false) @map("is_hidden")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  @@index([movieId, createdAt(sort: Desc)])
+  @@index([tvSeriesId, createdAt(sort: Desc)])
+  @@map("reviews")
+}
+
+model Rating {
+  id         String    @id @default(cuid())
+  userId     String    @map("user_id")
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mediaType  MediaType @map("media_type")
+  movieId    String?   @map("movie_id")
+  movie      Movie?    @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  tvSeriesId String?   @map("tv_series_id")
+  tvSeries   TVSeries? @relation(fields: [tvSeriesId], references: [id], onDelete: Cascade)
+  score      Int
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  @@unique([userId, mediaType, movieId])
+  @@unique([userId, mediaType, tvSeriesId])
+  @@map("ratings")
+}
+
+model AnalyticsEvent {
+  id           String    @id @default(cuid())
+  userId       String?   @map("user_id")
+  user         User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  eventType    String    @map("event_type")
+  mediaType    MediaType? @map("media_type")
+  targetId     String?   @map("target_id")
+  providerId   String?   @map("provider_id")
+  metadataJson Json?     @map("metadata_json")
+  ipHash       String?   @map("ip_hash")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  @@index([eventType, createdAt(sort: Desc)])
+  @@index([providerId, createdAt(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("analytics_events")
+}
+
+model AdminLog {
+  id          String   @id @default(cuid())
+  adminUserId String   @map("admin_user_id")
+  adminUser   User     @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+  action      String
+  entityType  String   @map("entity_type")
+  entityId    String?  @map("entity_id")
+  detailsJson Json?    @map("details_json")
+  ipAddress   String?  @map("ip_address")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([adminUserId, createdAt(sort: Desc)])
+  @@index([entityType, createdAt(sort: Desc)])
+  @@map("admin_logs")
+}
+
+model ApplicationSetting {
+  id                   String   @id @default(cuid())
+  key                  String   @unique @default("default")
+  siteName             String   @default("ReelBay") @map("site_name")
+  logoUrl              String?  @map("logo_url")
+  faviconUrl           String?  @map("favicon_url")
+  themeAccent          String   @default("#A3FF12") @map("theme_accent")
+  defaultLanguage      String   @default("en") @map("default_language")
+  maintenanceMode      Boolean  @default(false) @map("maintenance_mode")
+  homepageSectionsJson Json?    @map("homepage_sections_json")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  @@map("application_settings")
+}
