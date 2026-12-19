@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { prisma } from '../config/prisma.js';
-import { isTmdbConfigured } from '../config/env.js';
+import { isSupabaseStorageConfigured, isTmdbConfigured } from '../config/env.js';
 import { asyncHandler } from '../utils/errors.js';
 
 export const healthRouter = Router();
@@ -21,6 +21,7 @@ healthRouter.get(
       service: 'reelbay-api',
       database: dbOk ? 'connected' : 'disconnected',
       tmdbConfigured: isTmdbConfigured(),
+      supabaseStorageConfigured: isSupabaseStorageConfigured(),
       timestamp: new Date().toISOString(),
     });
   }),

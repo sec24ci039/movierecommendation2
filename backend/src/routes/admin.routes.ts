@@ -3,9 +3,11 @@ import path from 'node:path';
 import express, { Router } from 'express';
 import { requireAdmin } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
+import { isSupabaseStorageConfigured } from '../config/env.js';
 import { adminService } from '../services/admin.service.js';
 import { healthMonitorService } from '../services/healthMonitor.service.js';
 import { providerService } from '../services/provider.service.js';
+import { uploadToSupabaseStorage } from '../services/supabaseStorageService.js';
 import { asyncHandler } from '../utils/errors.js';
 import {
   adminAssignSourceSchema,
@@ -194,16 +196,35 @@ adminRouter.post(
       .replace(/[^a-z0-9-_]+/g, '-')
       .slice(0, 48);
     const finalName = `${safeBase || 'media'}-${Date.now()}${ext}`;
+
+    if (isSupabaseStorageConfigured()) {
+      const uploaded = await uploadToSupabaseStorage(finalName, ext, buf);
+      await adminService.logAction(req.user!.id, 'UPLOAD_MEDIA_ASSET', 'MEDIA', finalName, {
+        bytes: buf.length,
+        storage: 'supabase',
+        bucket: uploaded.bucket,
+      });
+      res.status(201).json({
+        url: uploaded.publicUrl,
+        fileName: finalName,
+        bytes: buf.length,
+        storage: 'supabase',
+      });
+      return;
+    }
+
     const uploadsDir = path.resolve(process.cwd(), 'public/media/uploads');
     fs.mkdirSync(uploadsDir, { recursive: true });
     fs.writeFileSync(path.join(uploadsDir, finalName), buf);
     await adminService.logAction(req.user!.id, 'UPLOAD_MEDIA_ASSET', 'MEDIA', finalName, {
       bytes: buf.length,
+      storage: 'local',
     });
     res.status(201).json({
       url: `/media/uploads/${finalName}`,
       fileName: finalName,
       bytes: buf.length,
+      storage: 'local',
     });
   }),
 );

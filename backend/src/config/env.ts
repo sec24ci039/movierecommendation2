@@ -42,6 +42,11 @@ const envSchema = z.object({
     .string()
     .optional()
     .transform((v) => v === 'true'),
+  SUPABASE_URL: z.string().optional().default(''),
+  SUPABASE_PUBLISHABLE_KEY: z.string().optional().default(''),
+  SUPABASE_SECRET_KEY: z.string().optional().default(''),
+  SUPABASE_JWKS_URL: z.string().optional().default(''),
+  SUPABASE_STORAGE_BUCKET: z.string().optional().default('reelbay-media'),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -54,3 +59,6 @@ export const env = parsed.data;
 
 export const isTmdbConfigured = (): boolean =>
   Boolean(env.TMDB_READ_ACCESS_TOKEN.trim() || env.TMDB_API_KEY.trim());
+
+export const isSupabaseStorageConfigured = (): boolean =>
+  Boolean(env.SUPABASE_URL.trim() && env.SUPABASE_SECRET_KEY.trim());

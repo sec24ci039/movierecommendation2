@@ -16,8 +16,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@reelbay/shared": "*",
     "@prisma/client": "^6.6.0",
+    "@reelbay/shared": "*",
+    "@supabase/supabase-js": "^2.120.1",
     "bcryptjs": "^3.0.2",
     "compression": "^1.8.0",
     "cookie-parser": "^1.4.7",

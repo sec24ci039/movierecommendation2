@@ -33,7 +33,7 @@ export function createApp() {
           scriptSrc: ["'self'", "'unsafe-inline'", 'https://www.youtube.com', 'https://s.ytimg.com'],
           styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
           fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
-          imgSrc: ["'self'", 'data:', 'blob:', 'https://image.tmdb.org', 'https://*.tmdb.org'],
+          imgSrc: ["'self'", 'data:', 'blob:', 'https://image.tmdb.org', 'https://*.tmdb.org', 'https://*.supabase.co'],
           mediaSrc: ["'self'", 'blob:', 'https:'],
           frameSrc: [
             "'self'",
@@ -43,7 +43,7 @@ export function createApp() {
             'https://www.dailymotion.com',
             'https://iframe.videodelivery.net',
           ],
-          connectSrc: ["'self'", ...configuredOrigins, 'https://api.themoviedb.org'],
+          connectSrc: ["'self'", ...configuredOrigins, 'https://api.themoviedb.org', 'https://*.supabase.co'],
         },
       },
     }),
